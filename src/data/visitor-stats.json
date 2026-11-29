@@ -17,14 +17,14 @@
   },
   "today": {
     "day": "2026-11-29",
-    "visitors": 1,
-    "pageviews": 15,
+    "visitors": 2,
+    "pageviews": 56,
     "countries": {
       "US": {
-        "visitors": 1,
-        "pageviews": 15
+        "visitors": 2,
+        "pageviews": 56
       }
     }
   },
-  "updatedAt": "2026-11-29T05:20:57.225Z"
+  "updatedAt": "2026-11-29T19:58:41.622Z"
 }
