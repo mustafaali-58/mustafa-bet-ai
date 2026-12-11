@@ -10,9 +10,16 @@ on:
         type: boolean
         default: false
 
+# İki çalıştırma üst üste binerse ikincisi bekler; ikisi aynı anda commit atmaz.
+concurrency:
+  group: auto-blog
+  cancel-in-progress: false
+
 jobs:
   generate:
     runs-on: ubuntu-latest
+    # Bir adım takılsa bile çalıştırma GitHub'ın 6 saatlik sınırını beklemez.
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
@@ -31,6 +38,7 @@ jobs:
       # site yalnızca yayına alınır. Zamanlanmış çalıştırmalar her zaman üretir.
       - name: Generate Blog Post
         if: ${{ github.event_name != 'workflow_dispatch' || !inputs.skip_blog }}
+        timeout-minutes: 10
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}

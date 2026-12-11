@@ -44,7 +44,7 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 | `NEWSLETTER_SECRET` | Hayır | Onay bağlantılarını imzalayan sır. Tanımlı değilse `RESEND_API_KEY` kullanılır. |
 | `CONTACT_TO_EMAIL` | Hayır | İletişim formundan gelen mesajların iletileceği adres. Tanımlı değilse sitede yayımlanan iletişim adresi kullanılır. Form da `RESEND_API_KEY` ile gönderir. |
 | `SITE_URL` | Hayır | Onay bağlantılarının kök adresi. Varsayılan: `https://mustafaalisolmazgul.com.tr`. |
-| `GEMINI_API_BASE` | Hayır | Yalnızca denemeler için: sohbet isteklerini sahte bir Gemini sunucusuna yönlendirir. |
+| `GEMINI_API_BASE` | Hayır | Yalnızca denemeler için: sohbet ve blog isteklerini sahte bir Gemini sunucusuna yönlendirir. |
 | `BLOB_READ_WRITE_TOKEN` | Ziyaretçi defteri için | Notların saklandığı Vercel Blob deposunun anahtarı. Depo Vercel'de projeye bağlanınca kendiliğinden tanımlanır. |
 | `GUESTBOOK_ADMIN_KEY` | Ziyaretçi defteri yönetimi için | `/api/guestbook/admin` sayfasının giriş anahtarı. Uzun ve rastgele olmalıdır. |
 | `GUESTBOOK_LOCAL_DIR` | Hayır | Yalnızca yerel denemeler için: notları Blob yerine bu klasörde saklar. |
@@ -90,5 +90,9 @@ Alt bilgideki ziyaretçi ve ülke sayacı aynı veriden beslenir. Yayın iş ak�
 `src/app/api/chat/route.js`, Gemini modellerini sırayla dener: önce düşünme adımı olmayan hızlı `gemini-3.5-flash-lite`; kota dolarsa (429), model kaldırılmışsa (404) ya da yanıt boş veya geç gelirse sıradaki model. Hepsi kotaya takılırsa ziyaretçiye "asistan şu anda çok yoğun" mesajı gösterilir. Hata ayrıntıları yalnızca Vercel loglarında görünür. Ücretsiz Gemini anahtarının kotaları model başınadır; sık hata görülürse [Google AI Studio](https://aistudio.google.com) üzerinden kota ve faturalandırma kontrol edilmelidir.
 
 ## Blog
+
+Otomatik yazıları `scripts/generate-blog.mjs` üretir. Haberler sırayla TechCrunch, The Verge, Ars Technica, Engadget, MIT Technology Review ve Wired akışlarından denenir. Ulaşılamayan (ör. 403 veren) ya da yeni haberi olmayan kaynak atlanır ve çalıştırma özetinde uyarı olarak görünür. Her istek 15 saniyede kesilir. Kaynak listesi betiğin başındaki `SOURCES` dizisidir. İstekler kendini açıkça tanıtan bir bot kimliğiyle gönderilir; bir site bunu engellerse engel aşılmaya çalışılmaz, sıradaki kaynağa geçilir.
+
+Yazıyı sohbet asistanıyla aynı sırayla Gemini modelleri yazar (önce `gemini-3.5-flash-lite`). Hiçbiri eksiksiz bir yazı döndüremezse, `OPENAI_API_KEY` tanımlıysa OpenAI (`gpt-4o-mini`) denenir.
 
 Otomatik üretilen yazılar "haber özeti" olarak etiketlenir: kişisel imza taşımaz, sayfada yapay zekâ yardımıyla hazırlandığı belirtilir ve yeni yazılar kaynağın bağlantısını içerir (`source`, `sourceName`). Ön bilgisinde `author` bulunan yazılar elle yazılmış makale sayılır; `type: "article"` ya da `type: "news"` ile bu açıkça belirtilebilir.

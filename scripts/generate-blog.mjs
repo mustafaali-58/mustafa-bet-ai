@@ -1,129 +1,257 @@
 import dotenv from 'dotenv';
+import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { fileURLToPath, pathToFileURL } from 'url';
 import OpenAI from 'openai';
 import Parser from 'rss-parser';
-import fs from 'fs';
 import slugify from 'slugify';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-dotenv.config({ path: path.join(__dirname, '..', '.env.local') });
+const rootDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+dotenv.config({ path: path.join(rootDir, '.env.local'), quiet: true });
 
-const rootDir = path.join(__dirname, '..');
-const blogsDir = path.join(rootDir, 'src/content/blog');
+const BLOGS_DIR = path.join(rootDir, 'src/content/blog');
+
+// Haberler bu kaynaklardan sırayla denenir. Ulaşılamayan (ör. 403 veren) ya da
+// yeni haberi olmayan kaynak atlanır; yazıda kullanılan kaynağın adı ve
+// bağlantısı gösterilir. Kaynak eklemek ya da çıkarmak için bu liste yeterlidir.
+export const SOURCES = [
+  { name: 'TechCrunch', url: 'https://techcrunch.com/feed/' },
+  { name: 'The Verge', url: 'https://www.theverge.com/rss/index.xml' },
+  { name: 'Ars Technica', url: 'https://feeds.arstechnica.com/arstechnica/index' },
+  { name: 'Engadget', url: 'https://www.engadget.com/rss.xml' },
+  { name: 'MIT Technology Review', url: 'https://www.technologyreview.com/feed/' },
+  { name: 'Wired', url: 'https://www.wired.com/feed/rss' }
+];
+
+// Kaynak sitelere kim olduğumuzu açıkça söyleyen bir kimlik gönderilir; tarayıcı
+// taklidi yapılmaz. Bir site bu kimliği engellerse o kaynak atlanır.
+const USER_AGENT = 'Mozilla/5.0 (compatible; MustafaAliSolmazgulNewsBot/1.0; +https://mustafaalisolmazgul.com.tr)';
+const FEED_TIMEOUT_MS = 15_000;
+const ITEMS_PER_SOURCE = 8;
+const SOURCE_TEXT_LIMIT = 1500;
+// Fırsat, kupon, sponsorlu içerik ve "en iyi ..." listeleri haber sayılmaz.
+const NOT_NEWS = /\b(deals?|coupons?|sponsored|giveaway)\b|\d+% off|^the best\b/i;
+
+const GEMINI_API_BASE = process.env.GEMINI_API_BASE || 'https://generativelanguage.googleapis.com/v1beta';
+// Sohbet asistanıyla aynı sıra: kotası dolan (429), kaldırılan (404) ya da eksik
+// yanıt veren model atlanır. Hiçbiri yazamazsa OpenAI denenir.
+const GEMINI_MODELS = [
+  { name: 'gemini-3.5-flash-lite', config: {} },
+  { name: 'gemini-flash-lite-latest', config: {} },
+  { name: 'gemini-2.5-flash', config: { temperature: 0.7, thinkingConfig: { thinkingBudget: 0 } } },
+  { name: 'gemini-3.5-flash', config: { thinkingConfig: { thinkingLevel: 'low' } } }
+];
+const OPENAI_MODEL = 'gpt-4o-mini';
+const MODEL_TIMEOUT_MS = 90_000;
 
 const parser = new Parser();
 
-// Helper to clean AI response
-const cleanJsonResponse = (text) => {
-  return text.replace(/```json/g, '').replace(/```/g, '').trim();
-};
-
-async function generateWithGemini(prompt) {
-  if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY missing');
-  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-  const model = genAI.getGenerativeModel({ model: 'models/gemini-1.5-flash' });
-  const result = await model.generateContent(prompt);
-  const response = await result.response;
-  return cleanJsonResponse(response.text());
+/** Hatayı tek satırlık, okunur bir açıklamaya çevirir. */
+function describe(error) {
+  if (error?.name === 'TimeoutError' || error?.name === 'AbortError') return 'zaman aşımı';
+  const cause = error?.cause?.code || error?.cause?.message;
+  return `${error?.message ?? error}${cause ? ` (${cause})` : ''}`.replace(/\s+/g, ' ').trim().slice(0, 300);
 }
 
-async function generateWithOpenAI(prompt) {
-  if (!process.env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY missing');
-  const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+/** GitHub Actions çalıştırma özetine not düşer. */
+function annotate(level, title, message) {
+  const text = String(message).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+  console.log(`::${level} title=${title}::${text}`);
+}
+
+/** Bir kaynağın akışını indirir ve ayrıştırır. */
+export async function fetchFeed(source, timeoutMs = FEED_TIMEOUT_MS) {
+  const res = await fetch(source.url, {
+    headers: {
+      'User-Agent': USER_AGENT,
+      Accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5'
+    },
+    signal: AbortSignal.timeout(timeoutMs)
+  });
+  if (!res.ok) {
+    // Okunmayan yanıt bağlantıyı açık tutar ve süreç kapanamaz; eski sürümdeki
+    // saatlerce süren takılmaların nedeni buydu.
+    await res.body?.cancel().catch(() => {});
+    throw new Error(`HTTP ${res.status}`);
+  }
+  const feed = await parser.parseString(await res.text());
+  return feed.items ?? [];
+}
+
+const plain = text => String(text ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+
+/** Modelin özetleyeceği metin: akıştaki en uzun metin, makul bir uzunlukta. */
+function sourceText(item) {
+  const text = [item['content:encodedSnippet'], item.contentSnippet, item.summary]
+    .map(plain)
+    .sort((a, b) => b.length - a.length)[0];
+  if (text.length <= SOURCE_TEXT_LIMIT) return text;
+  const cut = text.slice(0, SOURCE_TEXT_LIMIT);
+  return `${cut.slice(0, cut.lastIndexOf(' '))} …`;
+}
+
+/** Daha önce yazılmamış ilk gerçek haberi seçer. */
+function pickNews(items, existing) {
+  for (const item of items.slice(0, ITEMS_PER_SOURCE)) {
+    const title = plain(item.title);
+    if (!title || NOT_NEWS.test(title)) continue;
+    const slug = slugify(title, { lower: true, strict: true });
+    if (!slug || existing.has(slug)) continue;
+    return { item, title, slug };
+  }
+  return null;
+}
+
+// Yazılar kişisel köşe yazısı değil, kaynağı belli "haber özeti"dir: birinci
+// tekil şahıs, kişisel görüş ya da uzmanlık iddiası içermez.
+function buildPrompt({ item, title, source }) {
+  return `
+You are a neutral technology news editor.
+Write a short news brief in ONE JSON object that summarizes the news below.
+Rules:
+- Summarize only what the source text says; do not invent facts, figures, or quotes.
+- Write in the third person. No first-person opinions and no claims of personal expertise.
+- Content: two or three short paragraphs. If the source text is brief, keep the brief short instead of padding it.
+- Use "## " markdown subheadings only if the brief needs them; do not repeat the title as a heading in the content.
+Source: ${source.name}
+Headline: ${title}
+Link: ${item.link}
+Source text: ${sourceText(item)}
+
+Your output MUST be a strict JSON object with these exact keys:
+{
+  "tr": {
+     "title": "Turkish Title",
+     "description": "Turkish short description",
+     "tags": ["Tag1", "Tag2"],
+     "content": "Turkish content body here without frontmatter and without the title..."
+  },
+  "en": {
+     "title": "English Title",
+     "description": "English short description",
+     "tags": ["Tag1", "Tag2"],
+     "content": "English content body here without frontmatter and without the title..."
+  }
+}
+Tone: Neutral, clear, and accessible.
+`;
+}
+
+/**
+ * Model yanıtını ayrıştırır. İki dil de eksiksiz değilse hata verir; böylece
+ * bir dilin yazısı diğeri olmadan yayımlanmaz ve sıradaki model denenir.
+ */
+function parsePost(text) {
+  const post = JSON.parse(String(text).replace(/```json/g, '').replace(/```/g, '').trim());
+  for (const lang of ['tr', 'en']) {
+    const data = post?.[lang];
+    const complete = data
+      && typeof data.title === 'string' && data.title.trim()
+      && typeof data.description === 'string'
+      && typeof data.content === 'string' && data.content.trim()
+      && Array.isArray(data.tags);
+    if (!complete) throw new Error(`"${lang}" alanı eksik`);
+  }
+  return post;
+}
+
+async function askGemini(model, prompt, apiKey) {
+  const res = await fetch(`${GEMINI_API_BASE}/models/${model.name}:generateContent`, {
+    method: 'POST',
+    // Anahtar URL yerine başlıkta gider; böylece loglara düşmez.
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: { maxOutputTokens: 8192, responseMimeType: 'application/json', ...model.config }
+    }),
+    signal: AbortSignal.timeout(MODEL_TIMEOUT_MS)
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(`HTTP ${res.status}${data?.error?.message ? ` ${data.error.message}` : ''}`);
+
+  const candidate = data?.candidates?.[0];
+  const text = (candidate?.content?.parts ?? [])
+    .filter(part => typeof part.text === 'string' && !part.thought)
+    .map(part => part.text)
+    .join('')
+    .trim();
+  if (!text) {
+    throw new Error(`boş yanıt (${candidate?.finishReason || data?.promptFeedback?.blockReason || 'neden belirtilmedi'})`);
+  }
+  return text;
+}
+
+async function askOpenAI(prompt) {
+  if (!process.env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY tanımlı değil');
+  const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: MODEL_TIMEOUT_MS, maxRetries: 1 });
   const response = await openai.chat.completions.create({
-    model: 'gpt-4o-mini',
+    model: OPENAI_MODEL,
     messages: [{ role: 'user', content: prompt }],
     response_format: { type: 'json_object' }
   });
-  return response.choices[0].message.content;
+  return response.choices?.[0]?.message?.content ?? '';
 }
 
-async function generateBlog() {
-  try {
-    console.log('Fetching latest tech news...');
-    const feed = await parser.parseURL('https://techcrunch.com/feed/');
-    const latestNews = feed.items.slice(0, 5);
-    const existingPosts = fs.readdirSync(path.join(blogsDir, 'tr')).map(f => f.replace('.md', ''));
-    
-    let targetNews = null;
-    for (const item of latestNews) {
-      const slug = slugify(item.title, { lower: true, strict: true });
-      if (!existingPosts.includes(slug)) {
-        targetNews = item;
-        break;
-      }
-    }
-
-    if (!targetNews) {
-      console.log('No new news found to blog about.');
-      return;
-    }
-
-    console.log(`Generating blog post for: ${targetNews.title}`);
-
-    // Yazılar kişisel köşe yazısı değil, kaynağı belli "haber özeti"dir: birinci
-    // tekil şahıs, kişisel görüş ya da uzmanlık iddiası içermez.
-    const prompt = `
-      You are a neutral technology news editor.
-      Write a short news brief in ONE JSON object that summarizes the news below.
-      Rules:
-      - Summarize only what the source says; do not invent facts, figures, or quotes.
-      - Write in the third person. No first-person opinions and no claims of personal expertise.
-      - Use "## " markdown subheadings; do not repeat the title as a heading in the content.
-      Source News: ${targetNews.title}
-      Link: ${targetNews.link}
-      Snippet: ${targetNews.contentSnippet}
-
-      Your output MUST be a strict JSON object with these exact keys:
-      {
-        "tr": { 
-           "title": "Turkish Title", 
-           "description": "Turkish short description", 
-           "tags": ["Tag1", "Tag2"], 
-           "content": "Turkish content body here without frontmatter and without the title..." 
-        },
-        "en": { 
-           "title": "English Title", 
-           "description": "English short description", 
-           "tags": ["Tag1", "Tag2"], 
-           "content": "English content body here without frontmatter and without the title..." 
-        }
-      }
-      Tone: Neutral, clear, and accessible.
-    `;
-
-    let blogJson;
+/** Gemini modellerini, ardından OpenAI'yi dener; ilk eksiksiz yazıyı döndürür. */
+async function writePost(prompt) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  const attempts = [
+    ...(apiKey ? GEMINI_MODELS.map(model => ({ name: model.name, run: () => askGemini(model, prompt, apiKey) })) : []),
+    { name: OPENAI_MODEL, run: () => askOpenAI(prompt) }
+  ];
+  const failures = apiKey ? [] : ['Gemini: GEMINI_API_KEY tanımlı değil'];
+  for (const attempt of attempts) {
     try {
-      console.log('Trying Gemini...');
-      const text = await generateWithGemini(prompt);
-      blogJson = JSON.parse(text);
-    } catch (e) {
-      console.log(`Gemini failed: ${e.message}. Trying OpenAI...`);
-      const text = await generateWithOpenAI(prompt);
-      blogJson = JSON.parse(text);
+      return { post: parsePost(await attempt.run()), model: attempt.name };
+    } catch (error) {
+      failures.push(`${attempt.name}: ${describe(error)}`);
+      console.log(`${attempt.name} kullanılamadı: ${describe(error)}`);
     }
+  }
+  throw new Error(`Yazı üretilemedi. ${failures.join(' | ')}`);
+}
 
-    const slug = slugify(targetNews.title, { lower: true, strict: true });
-    const date = new Date().toISOString();
+/**
+ * Kaynaklardan ilk yeni haberi bulur, iki dilde haber özeti yazdırır ve
+ * `src/content/blog/{tr,en}` altına kaydeder. Yeni haber yoksa `null` döner.
+ */
+export async function main({ sources = SOURCES, blogsDir = BLOGS_DIR, feedTimeoutMs = FEED_TIMEOUT_MS } = {}) {
+  // Bir haber, iki dilden birinde yazılmışsa bile yeniden yazılmaz.
+  const existing = new Set(
+    ['tr', 'en'].flatMap(lang => fs.readdirSync(path.join(blogsDir, lang)).map(file => file.replace(/\.md$/, '')))
+  );
 
-    // İki dil de eksiksiz gelmeden hiçbir dosya yazılmaz; aksi halde bir dilin
-    // yazısı diğeri olmadan yayımlanır.
-    for (const lang of ['tr', 'en']) {
-      const data = blogJson?.[lang];
-      const complete = data
-        && typeof data.title === 'string' && data.title.trim()
-        && typeof data.description === 'string'
-        && typeof data.content === 'string' && data.content.trim()
-        && Array.isArray(data.tags);
-      if (!complete) throw new Error(`Model output is missing or incomplete for "${lang}"`);
+  let news = null;
+  let reachable = 0;
+  for (const source of sources) {
+    let items;
+    try {
+      items = await fetchFeed(source, feedTimeoutMs);
+    } catch (error) {
+      annotate('warning', 'Haber kaynağı atlandı', `${source.name}: ${describe(error)}`);
+      continue;
     }
+    reachable++;
+    const found = pickNews(items, existing);
+    if (found) {
+      news = { ...found, source };
+      break;
+    }
+    console.log(`${source.name}: yeni haber yok.`);
+  }
 
-    const sourceUrl = /^https?:\/\//.test(targetNews.link || '') ? targetNews.link : null;
+  if (!news) {
+    if (!reachable) throw new Error('Hiçbir haber kaynağına ulaşılamadı.');
+    console.log('Yazılacak yeni haber bulunamadı.');
+    return null;
+  }
 
-    const generateMarkdown = (data) => `---
+  console.log(`Haber: ${news.title} (${news.source.name})`);
+  const { post, model } = await writePost(buildPrompt(news));
+
+  const date = new Date().toISOString();
+  const sourceUrl = /^https?:\/\//.test(news.item.link || '') ? news.item.link : null;
+  const toMarkdown = data => `---
 title: ${JSON.stringify(data.title)}
 date: ${date}
 description: ${JSON.stringify(data.description)}
@@ -131,24 +259,25 @@ tags: ${JSON.stringify(data.tags.map(String))}
 image: null
 type: "news"
 source: ${JSON.stringify(sourceUrl)}
-sourceName: "TechCrunch"
+sourceName: ${JSON.stringify(news.source.name)}
 ---
 ${data.content}`;
 
-    const files = ['tr', 'en'].map(lang => ({
-      file: path.join(blogsDir, lang, `${slug}.md`),
-      body: generateMarkdown(blogJson[lang])
-    }));
-    for (const { file, body } of files) fs.writeFileSync(file, body);
-
-    console.log(`Blog successfully generated: ${slug}`);
-
-  } catch (error) {
-    // GitHub Actions'ta çalıştırma özetinde görünen bir hata notu bırakır ve
-    // adımı başarısız sayar; iş akışı yayınlama adımına yine de devam eder.
-    console.error(`::error title=Blog üretimi başarısız::${error.message}`);
-    process.exitCode = 1;
+  for (const lang of ['tr', 'en']) {
+    fs.writeFileSync(path.join(blogsDir, lang, `${news.slug}.md`), toMarkdown(post[lang]));
   }
+  console.log(`Yazı oluşturuldu: ${news.slug} (kaynak: ${news.source.name}, model: ${model})`);
+  return news.slug;
 }
 
-generateBlog();
+// İş akışında doğrudan çalıştırılır; denemeler main()'i içe aktararak kullanır.
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  try {
+    await main();
+  } catch (error) {
+    annotate('error', 'Blog üretimi başarısız', describe(error));
+    process.exitCode = 1;
+  }
+  // Açık kalmış bir bağlantı, iş bittiği halde süreci bekletmesin.
+  process.exit();
+}
