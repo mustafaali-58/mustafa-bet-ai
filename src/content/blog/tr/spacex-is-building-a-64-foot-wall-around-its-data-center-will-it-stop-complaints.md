@@ -1,5 +1,5 @@
 ---
-title: "SpaceX, Veri Merkezinin Çevresine 64 Metrelik Duvar İnşa Ediyor"
+title: "SpaceX, Veri Merkezinin Çevresine 64 Fitlik Duvar İnşa Ediyor"
 date: 2026-12-11T21:45:36.039Z
 description: "SpaceX, gürültü şikayetleri ve açılan davaların odağındaki Colossus veri merkezlerinin etrafına 64 fitlik bir duvar inşa ediyor."
 tags: ["SpaceX","Veri Merkezi","Teknoloji","Hukuk"]
