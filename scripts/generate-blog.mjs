@@ -216,7 +216,10 @@ async function writePost(prompt) {
  * `src/content/blog/{tr,en}` altına kaydeder. Yeni haber yoksa `null` döner.
  */
 export async function main({ sources = SOURCES, blogsDir = BLOGS_DIR, feedTimeoutMs = FEED_TIMEOUT_MS } = {}) {
-  const existing = new Set(fs.readdirSync(path.join(blogsDir, 'tr')).map(file => file.replace(/\.md$/, '')));
+  // Bir haber, iki dilden birinde yazılmışsa bile yeniden yazılmaz.
+  const existing = new Set(
+    ['tr', 'en'].flatMap(lang => fs.readdirSync(path.join(blogsDir, lang)).map(file => file.replace(/\.md$/, '')))
+  );
 
   let news = null;
   let reachable = 0;
