@@ -21,6 +21,16 @@ const securityHeaders = [
 const nextConfig = {
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
+  },
+  // Kaldırılan örnek projelerin eski adresleri projeler sayfasına yönlenir.
+  async redirects() {
+    return [
+      {
+        source: '/:locale(tr|en)/projects/:slug(edgeglimpse|ai-trading-bot|task-manager)',
+        destination: '/:locale/projects',
+        permanent: true
+      }
+    ];
   }
 };
 
