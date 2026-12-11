@@ -41,6 +41,22 @@ const GEMINI_MODELS = [
   { name: 'gemini-2.5-flash', config: { temperature: 0.7, thinkingConfig: { thinkingBudget: 0 } } },
   { name: 'gemini-3.5-flash', config: { thinkingConfig: { thinkingLevel: 'low' } } }
 ];
+// Gemini yanıtı bu yapıya uymak zorundadır; böylece alanı eksik yazı gelmez.
+const BRIEF_SCHEMA = {
+  type: 'object',
+  properties: {
+    title: { type: 'string' },
+    description: { type: 'string' },
+    tags: { type: 'array', items: { type: 'string' } },
+    content: { type: 'string' }
+  },
+  required: ['title', 'description', 'tags', 'content']
+};
+const POST_SCHEMA = {
+  type: 'object',
+  properties: { tr: BRIEF_SCHEMA, en: BRIEF_SCHEMA },
+  required: ['tr', 'en']
+};
 const OPENAI_MODEL = 'gpt-4o-mini';
 const MODEL_TIMEOUT_MS = 90_000;
 
@@ -110,6 +126,7 @@ You are a neutral technology news editor.
 Write a short news brief in ONE JSON object that summarizes the news below.
 Rules:
 - Summarize only what the source text says; do not invent facts, figures, or quotes.
+- Keep every number, currency and unit exactly as in the source; do not convert them (for example, "64 feet" is "64 fit" in Turkish, not metres).
 - Write in the third person. No first-person opinions and no claims of personal expertise.
 - Content: two or three short paragraphs. If the source text is brief, keep the brief short instead of padding it.
 - Use "## " markdown subheadings only if the brief needs them; do not repeat the title as a heading in the content.
@@ -145,12 +162,16 @@ function parsePost(text) {
   const post = JSON.parse(String(text).replace(/```json/g, '').replace(/```/g, '').trim());
   for (const lang of ['tr', 'en']) {
     const data = post?.[lang];
-    const complete = data
-      && typeof data.title === 'string' && data.title.trim()
-      && typeof data.description === 'string'
-      && typeof data.content === 'string' && data.content.trim()
-      && Array.isArray(data.tags);
-    if (!complete) throw new Error(`"${lang}" alanı eksik`);
+    if (!data || typeof data !== 'object') {
+      const shape = Array.isArray(post) ? 'dizi' : Object.keys(post ?? {}).join(', ') || 'boş';
+      throw new Error(`"${lang}" yok (gelen: ${shape})`);
+    }
+    const missing = [
+      ...['title', 'content'].filter(key => typeof data[key] !== 'string' || !data[key].trim()),
+      ...(typeof data.description === 'string' ? [] : ['description']),
+      ...(Array.isArray(data.tags) ? [] : ['tags'])
+    ];
+    if (missing.length) throw new Error(`"${lang}" içinde eksik alan: ${missing.join(', ')}`);
   }
   return post;
 }
@@ -162,7 +183,12 @@ async function askGemini(model, prompt, apiKey) {
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { maxOutputTokens: 8192, responseMimeType: 'application/json', ...model.config }
+      generationConfig: {
+        maxOutputTokens: 8192,
+        responseMimeType: 'application/json',
+        responseJsonSchema: POST_SCHEMA,
+        ...model.config
+      }
     }),
     signal: AbortSignal.timeout(MODEL_TIMEOUT_MS)
   });
