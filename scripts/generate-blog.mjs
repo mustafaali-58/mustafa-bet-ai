@@ -14,7 +14,27 @@ dotenv.config({ path: path.join(__dirname, '..', '.env.local') });
 const rootDir = path.join(__dirname, '..');
 const blogsDir = path.join(rootDir, 'src/content/blog');
 
-const parser = new Parser();
+// Haber kaynakları sırayla denenir. TechCrunch, Kasım 2026'dan beri GitHub
+// sunucularından gelen istekleri 403 ile reddediyor; bir kaynak okunamazsa
+// sıradakine geçilir, böylece tek bir sitenin engeli blogu durdurmaz.
+const FEEDS = [
+  { name: 'TechCrunch', url: 'https://techcrunch.com/feed/' },
+  { name: 'The Verge', url: 'https://www.theverge.com/rss/index.xml' },
+  { name: 'Ars Technica', url: 'https://feeds.arstechnica.com/arstechnica/index' }
+];
+
+// Bazı siteler kimliksiz istekleri reddeder; açık bir tarayıcı kimliği gönderilir.
+const parser = new Parser({
+  timeout: 20000,
+  headers: {
+    'User-Agent': 'Mozilla/5.0 (compatible; MustafaAliSolmazgulBlog/1.0; +https://mustafaalisolmazgul.com.tr)',
+    Accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5'
+  }
+});
+
+// Sohbet botuyla aynı model sırası: biri kaldırılmış ya da kotası dolmuşsa
+// sıradaki denenir.
+const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-2.5-flash'];
 
 // Helper to clean AI response
 const cleanJsonResponse = (text) => {
@@ -24,10 +44,23 @@ const cleanJsonResponse = (text) => {
 async function generateWithGemini(prompt) {
   if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY missing');
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-  const model = genAI.getGenerativeModel({ model: 'models/gemini-1.5-flash' });
-  const result = await model.generateContent(prompt);
-  const response = await result.response;
-  return cleanJsonResponse(response.text());
+  const failures = [];
+  for (const name of GEMINI_MODELS) {
+    try {
+      const model = genAI.getGenerativeModel({
+        model: name,
+        generationConfig: { responseMimeType: 'application/json' }
+      });
+      const result = await model.generateContent(prompt);
+      const text = cleanJsonResponse(result.response.text());
+      if (!text) throw new Error('empty response');
+      console.log(`Gemini model used: ${name}`);
+      return text;
+    } catch (e) {
+      failures.push(`${name}: ${String(e.message).slice(0, 160)}`);
+    }
+  }
+  throw new Error(`All Gemini models failed (${failures.join(' | ')})`);
 }
 
 async function generateWithOpenAI(prompt) {
@@ -44,25 +77,47 @@ async function generateWithOpenAI(prompt) {
 async function generateBlog() {
   try {
     console.log('Fetching latest tech news...');
-    const feed = await parser.parseURL('https://techcrunch.com/feed/');
-    const latestNews = feed.items.slice(0, 5);
-    const existingPosts = fs.readdirSync(path.join(blogsDir, 'tr')).map(f => f.replace('.md', ''));
-    
+    const existingPosts = new Set(
+      ['tr', 'en'].flatMap(lang =>
+        fs.readdirSync(path.join(blogsDir, lang)).map(f => f.replace(/\.md$/, ''))
+      )
+    );
+
     let targetNews = null;
-    for (const item of latestNews) {
-      const slug = slugify(item.title, { lower: true, strict: true });
-      if (!existingPosts.includes(slug)) {
-        targetNews = item;
-        break;
+    let sourceName = null;
+    const feedErrors = [];
+    for (const feedInfo of FEEDS) {
+      let feed;
+      try {
+        feed = await parser.parseURL(feedInfo.url);
+      } catch (e) {
+        feedErrors.push(`${feedInfo.name}: ${e.message}`);
+        console.warn(`Could not read ${feedInfo.name} feed: ${e.message}`);
+        continue;
       }
+      for (const item of (feed.items || []).slice(0, 5)) {
+        if (!item.title) continue;
+        const slug = slugify(item.title, { lower: true, strict: true });
+        if (slug && !existingPosts.has(slug)) {
+          targetNews = item;
+          sourceName = feedInfo.name;
+          break;
+        }
+      }
+      if (targetNews) break;
     }
 
     if (!targetNews) {
+      // Hiçbir kaynak okunamadıysa bu bir hatadır; okunabildi ama yeni haber
+      // yoksa sessizce çıkılır.
+      if (feedErrors.length === FEEDS.length) {
+        throw new Error(`No news feed could be read (${feedErrors.join(' | ')})`);
+      }
       console.log('No new news found to blog about.');
       return;
     }
 
-    console.log(`Generating blog post for: ${targetNews.title}`);
+    console.log(`Generating blog post from ${sourceName}: ${targetNews.title}`);
 
     // Yazılar kişisel köşe yazısı değil, kaynağı belli "haber özeti"dir: birinci
     // tekil şahıs, kişisel görüş ya da uzmanlık iddiası içermez.
@@ -75,7 +130,7 @@ async function generateBlog() {
       - Use "## " markdown subheadings; do not repeat the title as a heading in the content.
       Source News: ${targetNews.title}
       Link: ${targetNews.link}
-      Snippet: ${targetNews.contentSnippet}
+      Snippet: ${(targetNews.contentSnippet || '').slice(0, 1500)}
 
       Your output MUST be a strict JSON object with these exact keys:
       {
@@ -131,7 +186,7 @@ tags: ${JSON.stringify(data.tags.map(String))}
 image: null
 type: "news"
 source: ${JSON.stringify(sourceUrl)}
-sourceName: "TechCrunch"
+sourceName: ${JSON.stringify(sourceName)}
 ---
 ${data.content}`;
 
