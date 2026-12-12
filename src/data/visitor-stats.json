@@ -21,9 +21,14 @@
   },
   "today": {
     "day": "2026-12-12",
-    "visitors": 0,
-    "pageviews": 0,
-    "countries": {}
+    "visitors": 1,
+    "pageviews": 4,
+    "countries": {
+      "TR": {
+        "visitors": 1,
+        "pageviews": 4
+      }
+    }
   },
-  "updatedAt": "2026-12-12T04:43:08.482Z"
+  "updatedAt": "2026-12-12T04:59:02.838Z"
 }
