@@ -1,9 +1,9 @@
 {
   "since": "2026-10-12",
-  "lastCompleteDay": "2026-12-18",
+  "lastCompleteDay": "2026-12-19",
   "completed": {
-    "visitors": 30,
-    "pageviews": 229,
+    "visitors": 31,
+    "pageviews": 230,
     "countries": {
       "TR": {
         "visitors": 14,
@@ -20,19 +20,18 @@
       "CA": {
         "visitors": 1,
         "pageviews": 1
-      }
-    }
-  },
-  "today": {
-    "day": "2026-12-19",
-    "visitors": 1,
-    "pageviews": 1,
-    "countries": {
+      },
       "DE": {
         "visitors": 1,
         "pageviews": 1
       }
     }
   },
-  "updatedAt": "2026-12-19T16:26:54.981Z"
+  "today": {
+    "day": "2026-12-20",
+    "visitors": 0,
+    "pageviews": 0,
+    "countries": {}
+  },
+  "updatedAt": "2026-12-20T03:22:49.569Z"
 }
