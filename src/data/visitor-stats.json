@@ -1,6 +1,6 @@
 {
   "since": "2026-10-12",
-  "lastCompleteDay": "2026-12-19",
+  "lastCompleteDay": "2026-12-20",
   "completed": {
     "visitors": 31,
     "pageviews": 230,
@@ -28,10 +28,15 @@
     }
   },
   "today": {
-    "day": "2026-12-20",
-    "visitors": 0,
-    "pageviews": 0,
-    "countries": {}
+    "day": "2026-12-21",
+    "visitors": 1,
+    "pageviews": 1,
+    "countries": {
+      "HK": {
+        "visitors": 1,
+        "pageviews": 1
+      }
+    }
   },
-  "updatedAt": "2026-12-20T16:42:59.555Z"
+  "updatedAt": "2026-12-21T03:43:49.737Z"
 }
