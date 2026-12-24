@@ -33,22 +33,26 @@
   },
   "today": {
     "day": "2026-12-24",
-    "visitors": 3,
-    "pageviews": 3,
+    "visitors": 6,
+    "pageviews": 9,
     "countries": {
-      "US": {
-        "visitors": 1,
-        "pageviews": 1
-      },
       "CN": {
-        "visitors": 1,
-        "pageviews": 1
+        "visitors": 3,
+        "pageviews": 3
       },
       "HK": {
         "visitors": 1,
         "pageviews": 1
+      },
+      "SG": {
+        "visitors": 1,
+        "pageviews": 1
+      },
+      "US": {
+        "visitors": 1,
+        "pageviews": 4
       }
     }
   },
-  "updatedAt": "2026-12-24T04:40:43.703Z"
+  "updatedAt": "2026-12-24T18:13:50.171Z"
 }
