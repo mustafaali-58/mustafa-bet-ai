@@ -1,17 +1,17 @@
 {
   "since": "2026-10-12",
-  "lastCompleteDay": "2026-12-25",
+  "lastCompleteDay": "2026-12-26",
   "completed": {
-    "visitors": 42,
-    "pageviews": 247,
+    "visitors": 58,
+    "pageviews": 263,
     "countries": {
       "TR": {
         "visitors": 14,
         "pageviews": 53
       },
       "US": {
-        "visitors": 18,
-        "pageviews": 184
+        "visitors": 21,
+        "pageviews": 187
       },
       "AT": {
         "visitors": 1,
@@ -22,49 +22,28 @@
         "pageviews": 1
       },
       "DE": {
-        "visitors": 1,
-        "pageviews": 1
+        "visitors": 3,
+        "pageviews": 3
       },
       "HK": {
-        "visitors": 2,
-        "pageviews": 2
+        "visitors": 8,
+        "pageviews": 8
       },
       "CN": {
-        "visitors": 4,
-        "pageviews": 4
+        "visitors": 8,
+        "pageviews": 8
       },
       "SG": {
-        "visitors": 1,
-        "pageviews": 1
+        "visitors": 2,
+        "pageviews": 2
       }
     }
   },
   "today": {
-    "day": "2026-12-26",
-    "visitors": 12,
-    "pageviews": 12,
-    "countries": {
-      "CN": {
-        "visitors": 4,
-        "pageviews": 4
-      },
-      "US": {
-        "visitors": 3,
-        "pageviews": 3
-      },
-      "DE": {
-        "visitors": 2,
-        "pageviews": 2
-      },
-      "HK": {
-        "visitors": 2,
-        "pageviews": 2
-      },
-      "SG": {
-        "visitors": 1,
-        "pageviews": 1
-      }
-    }
+    "day": "2026-12-27",
+    "visitors": 0,
+    "pageviews": 0,
+    "countries": {}
   },
-  "updatedAt": "2026-12-26T17:15:31.866Z"
+  "updatedAt": "2026-12-27T03:58:36.296Z"
 }
