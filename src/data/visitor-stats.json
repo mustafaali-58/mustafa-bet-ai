@@ -41,9 +41,18 @@
   },
   "today": {
     "day": "2026-12-29",
-    "visitors": 0,
-    "pageviews": 0,
-    "countries": {}
+    "visitors": 6,
+    "pageviews": 6,
+    "countries": {
+      "CN": {
+        "visitors": 3,
+        "pageviews": 3
+      },
+      "SG": {
+        "visitors": 3,
+        "pageviews": 3
+      }
+    }
   },
-  "updatedAt": "2026-12-29T05:42:44.202Z"
+  "updatedAt": "2026-12-29T19:33:15.540Z"
 }
