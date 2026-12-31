@@ -41,14 +41,50 @@
   },
   "today": {
     "day": "2026-12-31",
-    "visitors": 1,
-    "pageviews": 1,
+    "visitors": 23,
+    "pageviews": 23,
     "countries": {
+      "SG": {
+        "visitors": 7,
+        "pageviews": 7
+      },
+      "HK": {
+        "visitors": 4,
+        "pageviews": 4
+      },
       "US": {
+        "visitors": 3,
+        "pageviews": 3
+      },
+      "DE": {
+        "visitors": 2,
+        "pageviews": 2
+      },
+      "JP": {
+        "visitors": 2,
+        "pageviews": 2
+      },
+      "AL": {
+        "visitors": 1,
+        "pageviews": 1
+      },
+      "AR": {
+        "visitors": 1,
+        "pageviews": 1
+      },
+      "CA": {
+        "visitors": 1,
+        "pageviews": 1
+      },
+      "GB": {
+        "visitors": 1,
+        "pageviews": 1
+      },
+      "PK": {
         "visitors": 1,
         "pageviews": 1
       }
     }
   },
-  "updatedAt": "2026-12-31T04:48:51.152Z"
+  "updatedAt": "2026-12-31T19:26:50.704Z"
 }
