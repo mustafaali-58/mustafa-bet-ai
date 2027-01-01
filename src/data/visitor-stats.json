@@ -1,68 +1,45 @@
 {
   "since": "2026-10-12",
-  "lastCompleteDay": "2026-12-30",
+  "lastCompleteDay": "2026-12-31",
   "completed": {
-    "visitors": 78,
-    "pageviews": 283,
+    "visitors": 110,
+    "pageviews": 315,
     "countries": {
       "TR": {
         "visitors": 14,
         "pageviews": 53
       },
       "US": {
-        "visitors": 24,
-        "pageviews": 190
+        "visitors": 30,
+        "pageviews": 196
       },
       "AT": {
         "visitors": 1,
         "pageviews": 1
       },
       "CA": {
-        "visitors": 1,
-        "pageviews": 1
+        "visitors": 2,
+        "pageviews": 2
       },
       "DE": {
-        "visitors": 6,
-        "pageviews": 6
-      },
-      "HK": {
         "visitors": 9,
         "pageviews": 9
+      },
+      "HK": {
+        "visitors": 13,
+        "pageviews": 13
       },
       "CN": {
         "visitors": 16,
         "pageviews": 16
       },
       "SG": {
-        "visitors": 7,
-        "pageviews": 7
-      }
-    }
-  },
-  "today": {
-    "day": "2026-12-31",
-    "visitors": 23,
-    "pageviews": 23,
-    "countries": {
-      "SG": {
-        "visitors": 7,
-        "pageviews": 7
-      },
-      "HK": {
-        "visitors": 4,
-        "pageviews": 4
-      },
-      "US": {
-        "visitors": 3,
-        "pageviews": 3
-      },
-      "DE": {
-        "visitors": 2,
-        "pageviews": 2
+        "visitors": 16,
+        "pageviews": 16
       },
       "JP": {
-        "visitors": 2,
-        "pageviews": 2
+        "visitors": 4,
+        "pageviews": 4
       },
       "AL": {
         "visitors": 1,
@@ -72,11 +49,11 @@
         "visitors": 1,
         "pageviews": 1
       },
-      "CA": {
+      "GB": {
         "visitors": 1,
         "pageviews": 1
       },
-      "GB": {
+      "MY": {
         "visitors": 1,
         "pageviews": 1
       },
@@ -86,5 +63,36 @@
       }
     }
   },
-  "updatedAt": "2026-12-31T19:26:50.704Z"
+  "today": {
+    "day": "2027-01-01",
+    "visitors": 10,
+    "pageviews": 10,
+    "countries": {
+      "SG": {
+        "visitors": 1,
+        "pageviews": 1
+      },
+      "US": {
+        "visitors": 3,
+        "pageviews": 3
+      },
+      "DE": {
+        "visitors": 3,
+        "pageviews": 3
+      },
+      "BD": {
+        "visitors": 1,
+        "pageviews": 1
+      },
+      "BR": {
+        "visitors": 1,
+        "pageviews": 1
+      },
+      "ID": {
+        "visitors": 1,
+        "pageviews": 1
+      }
+    }
+  },
+  "updatedAt": "2027-01-01T05:04:11.255Z"
 }
