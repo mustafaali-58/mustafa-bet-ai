@@ -105,32 +105,20 @@
   },
   "today": {
     "day": "2027-01-02",
-    "visitors": 57,
-    "pageviews": 57,
+    "visitors": 157,
+    "pageviews": 159,
     "countries": {
       "CN": {
-        "visitors": 31,
-        "pageviews": 31
+        "visitors": 89,
+        "pageviews": 90
       },
       "SG": {
-        "visitors": 18,
-        "pageviews": 18
+        "visitors": 55,
+        "pageviews": 56
       },
       "DE": {
-        "visitors": 2,
-        "pageviews": 2
-      },
-      "US": {
-        "visitors": 1,
-        "pageviews": 1
-      },
-      "JP": {
-        "visitors": 1,
-        "pageviews": 1
-      },
-      "HK": {
-        "visitors": 1,
-        "pageviews": 1
+        "visitors": 7,
+        "pageviews": 7
       },
       "BR": {
         "visitors": 1,
@@ -140,11 +128,23 @@
         "visitors": 1,
         "pageviews": 1
       },
+      "HK": {
+        "visitors": 1,
+        "pageviews": 1
+      },
+      "JP": {
+        "visitors": 1,
+        "pageviews": 1
+      },
       "RU": {
+        "visitors": 1,
+        "pageviews": 1
+      },
+      "US": {
         "visitors": 1,
         "pageviews": 1
       }
     }
   },
-  "updatedAt": "2027-01-02T04:38:10.684Z"
+  "updatedAt": "2027-01-02T17:50:49.098Z"
 }
